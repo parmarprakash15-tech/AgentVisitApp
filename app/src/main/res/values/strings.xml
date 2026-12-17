@@ -1,3 +1,33 @@
 <resources>
     <string name="app_name">AgentVisitApp</string>
+
+    <!-- Today's visits -->
+    <string name="visits_title">Today\'s visits</string>
+    <string name="visits_sync_summary">%1$d of %2$d synced</string>
+    <string name="visits_empty_title">No visits yet today</string>
+    <string name="visits_empty_body">Tap “Log visit” after each shop. Visits are saved on the phone, even without signal.</string>
+    <string name="action_log_visit">Log visit</string>
+
+    <!-- Log visit form -->
+    <string name="log_title">Log a visit</string>
+    <string name="log_shop_name">Shop name</string>
+    <string name="log_outcome">Outcome</string>
+    <string name="log_note">Note (optional)</string>
+    <string name="log_save">Save visit</string>
+    <string name="log_error_shop_required">Enter the shop name</string>
+    <string name="log_error_outcome_required">Pick an outcome</string>
+    <string name="log_char_count">%1$d / %2$d</string>
+    <string name="action_back">Back</string>
+
+    <!-- Outcomes -->
+    <string name="outcome_order_placed">Order placed</string>
+    <string name="outcome_no_order">No order</string>
+    <string name="outcome_follow_up">Follow up</string>
+    <string name="outcome_shop_closed">Shop closed</string>
+
+    <!-- Sync status -->
+    <string name="sync_pending">Waiting to sync</string>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_synced">Synced</string>
+    <string name="sync_failed">Sync failed · will retry</string>
 </resources>
