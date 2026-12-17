@@ -1,0 +1,44 @@
+package com.prakash.agentvisitapp.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface VisitDao {
+
+    /** Visits created at or after [startMillis], newest first. Emits again on every change. */
+    @Query("SELECT * FROM visits WHERE createdAt >= :startMillis ORDER BY createdAt DESC")
+    fun observeVisitsSince(startMillis: Long): Flow<List<VisitEntity>>
+
+    @Query("SELECT * FROM visits WHERE id = :id")
+    suspend fun getById(id: String): VisitEntity?
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(visit: VisitEntity)
+
+    /** Visits that still need to reach the server, oldest first so they sync in logging order. */
+    @Query("SELECT * FROM visits WHERE syncStatus IN ('PENDING', 'FAILED') ORDER BY createdAt ASC")
+    suspend fun getUnsynced(): List<VisitEntity>
+
+    @Query("UPDATE visits SET syncStatus = 'SYNCING' WHERE id = :id")
+    suspend fun markSyncing(id: String)
+
+    @Query("UPDATE visits SET syncStatus = 'SYNCED', lastError = NULL WHERE id = :id")
+    suspend fun markSynced(id: String)
+
+    @Query(
+        "UPDATE visits SET syncStatus = 'FAILED', attemptCount = attemptCount + 1, " +
+            "lastError = :error WHERE id = :id"
+    )
+    suspend fun markFailed(id: String, error: String?)
+
+    /**
+     * A visit left in SYNCING means the process died mid-upload. Put it back in the queue.
+     * Returns the number of rows recovered.
+     */
+    @Query("UPDATE visits SET syncStatus = 'PENDING' WHERE syncStatus = 'SYNCING'")
+    suspend fun resetInterruptedSyncs(): Int
+}
