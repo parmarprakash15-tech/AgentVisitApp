@@ -30,7 +30,7 @@ class LogVisitViewModelTest {
         assertTrue(vm.uiState.value.shopNameError)
         assertTrue(vm.uiState.value.outcomeError)
         assertFalse(vm.uiState.value.saved)
-        assertTrue(repository.visits.value.isEmpty())
+        assertTrue(repository.overview.value.today.isEmpty())
     }
 
     @Test
@@ -42,7 +42,7 @@ class LogVisitViewModelTest {
         vm.save()
 
         assertTrue(vm.uiState.value.shopNameError)
-        assertTrue(repository.visits.value.isEmpty())
+        assertTrue(repository.overview.value.today.isEmpty())
     }
 
     @Test
@@ -56,7 +56,7 @@ class LogVisitViewModelTest {
         vm.save() // a double tap must not log the visit twice
 
         assertTrue(vm.uiState.value.saved)
-        val saved = repository.visits.value.single()
+        val saved = repository.overview.value.today.single()
         assertEquals("Sharma Stores", saved.shopName)
         assertEquals(VisitOutcome.ORDER_PLACED, saved.outcome)
         assertEquals("12 cartons", saved.note)

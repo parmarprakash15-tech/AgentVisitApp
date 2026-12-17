@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +57,7 @@ import com.prakash.agentvisitapp.data.remote.ServerMode
 import com.prakash.agentvisitapp.model.SyncStatus
 import com.prakash.agentvisitapp.model.Visit
 import com.prakash.agentvisitapp.model.VisitOutcome
+import com.prakash.agentvisitapp.model.VisitsOverview
 import com.prakash.agentvisitapp.ui.components.SyncStatusChip
 import com.prakash.agentvisitapp.ui.components.labelRes
 import com.prakash.agentvisitapp.ui.theme.AgentVisitAppTheme
@@ -99,12 +102,12 @@ fun VisitListScreen(
                 title = {
                     Column {
                         Text(stringResource(R.string.visits_title))
-                        if (state is VisitListUiState.Loaded && state.visits.isNotEmpty()) {
+                        if (state is VisitListUiState.Loaded && state.overview.today.isNotEmpty()) {
                             Text(
                                 stringResource(
                                     R.string.visits_sync_summary,
-                                    state.syncedCount,
-                                    state.visits.size,
+                                    state.overview.syncedTodayCount,
+                                    state.overview.today.size,
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -132,19 +135,67 @@ fun VisitListScreen(
                 ) { CircularProgressIndicator() }
 
                 is VisitListUiState.Loaded ->
-                    if (state.visits.isEmpty()) {
+                    if (state.overview.isEmpty) {
                         EmptyState()
                     } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            // Bottom padding leaves room so the FAB never covers the last card.
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(state.visits, key = Visit::id) { visit -> VisitCard(visit) }
-                        }
+                        VisitList(state.overview)
                     }
             }
+        }
+    }
+}
+
+@Composable
+private fun VisitList(overview: VisitsOverview) {
+    val earlier = overview.earlierUnsynced
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        // Bottom padding leaves room so the FAB never covers the last card.
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (earlier.isNotEmpty()) {
+            // Headers only matter when there is more than one section.
+            item(key = "header-today") { SectionHeader(stringResource(R.string.section_today)) }
+        }
+        if (overview.today.isEmpty()) {
+            item(key = "today-empty") {
+                Text(
+                    stringResource(R.string.visits_empty_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        items(overview.today, key = Visit::id) { visit -> VisitCard(visit, showDate = false) }
+
+        if (earlier.isNotEmpty()) {
+            item(key = "header-earlier") {
+                SectionHeader(
+                    title = pluralStringResource(R.plurals.section_earlier_unsynced, earlier.size, earlier.size),
+                    subtitle = stringResource(R.string.section_earlier_unsynced_body),
+                )
+            }
+            items(earlier, key = Visit::id) { visit -> VisitCard(visit, showDate = true) }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, subtitle: String? = null) {
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -210,9 +261,12 @@ private val ServerMode.labelRes: Int
     }
 
 @Composable
-private fun VisitCard(visit: Visit) {
+private fun VisitCard(visit: Visit, showDate: Boolean) {
     val context = LocalContext.current
     val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
+    val dateFormat = remember(context) { DateFormat.getMediumDateFormat(context) }
+    val time = timeFormat.format(visit.createdAt)
+    val timestamp = if (showDate) "${dateFormat.format(visit.createdAt)}, $time" else time
 
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -225,7 +279,7 @@ private fun VisitCard(visit: Visit) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    timeFormat.format(visit.createdAt),
+                    timestamp,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -301,11 +355,17 @@ private fun VisitListPreview() {
     AgentVisitAppTheme(dynamicColor = false) {
         VisitListScreen(
             state = VisitListUiState.Loaded(
-                listOf(
-                    previewVisit("A", SyncStatus.PENDING, VisitOutcome.FOLLOW_UP, "Owner away, call back at 4"),
-                    previewVisit("B", SyncStatus.FAILED, VisitOutcome.NO_ORDER)
-                        .copy(attemptCount = 2, lastError = "Server unavailable (simulated)"),
-                    previewVisit("C", SyncStatus.SYNCED, VisitOutcome.ORDER_PLACED, "12 cartons"),
+                VisitsOverview(
+                    today = listOf(
+                        previewVisit("A", SyncStatus.PENDING, VisitOutcome.FOLLOW_UP, "Owner away, call back at 4"),
+                        previewVisit("B", SyncStatus.FAILED, VisitOutcome.NO_ORDER)
+                            .copy(attemptCount = 2, lastError = "Server unavailable (simulated)"),
+                        previewVisit("C", SyncStatus.SYNCED, VisitOutcome.ORDER_PLACED, "12 cartons"),
+                    ),
+                    earlierUnsynced = listOf(
+                        previewVisit("D", SyncStatus.FAILED, VisitOutcome.ORDER_PLACED)
+                            .copy(createdAt = 1_797_415_200_000L, attemptCount = 5, lastError = "Server unavailable (simulated)"),
+                    ),
                 )
             ),
             isOnline = false,
@@ -320,7 +380,7 @@ private fun VisitListPreview() {
 private fun VisitListEmptyPreview() {
     AgentVisitAppTheme(dynamicColor = false) {
         VisitListScreen(
-            state = VisitListUiState.Loaded(emptyList()),
+            state = VisitListUiState.Loaded(VisitsOverview(emptyList(), emptyList())),
             isOnline = true,
             serverMode = ServerMode.FLAKY,
             onLogVisit = {}, onSyncNow = {}, onServerModeChange = {},

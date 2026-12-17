@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +46,7 @@ class OfflineFirstVisitRepositoryTest {
     fun logVisit_savesTrimmedPendingVisit() = runTest {
         val id = repository.logVisit("  Sharma Stores ", VisitOutcome.FOLLOW_UP, " call back ")
 
-        val visit = repository.observeTodayVisits().first().single()
+        val visit = repository.observeVisits().first().today.single()
         assertEquals(id, visit.id)
         assertEquals("Sharma Stores", visit.shopName)
         assertEquals("call back", visit.note)
@@ -68,14 +69,29 @@ class OfflineFirstVisitRepositoryTest {
     }
 
     @Test
-    fun observeTodayVisits_excludesEarlierDays() = runTest {
+    fun observeVisits_splitsToday_fromEarlierUnsynced_andHidesEarlierSynced() = runTest {
         time.now = TEST_NOW - 24 * HOUR
-        repository.logVisit("Yesterday", VisitOutcome.NO_ORDER, "")
+        repository.logVisit("Yesterday unsynced", VisitOutcome.NO_ORDER, "")
+        val syncedId = repository.logVisit("Yesterday synced", VisitOutcome.NO_ORDER, "")
+        db.visitDao().markSynced(syncedId)
         time.now = TEST_NOW
         repository.logVisit("Today", VisitOutcome.ORDER_PLACED, "")
 
-        val names = repository.observeTodayVisits().first().map { it.shopName }
+        val overview = repository.observeVisits().first()
 
-        assertEquals(listOf("Today"), names)
+        assertEquals(listOf("Today"), overview.today.map { it.shopName })
+        assertEquals(listOf("Yesterday unsynced"), overview.earlierUnsynced.map { it.shopName })
+    }
+
+    @Test
+    fun earlierVisit_leavesTheList_onceItSyncs() = runTest {
+        time.now = TEST_NOW - 24 * HOUR
+        val id = repository.logVisit("Yesterday", VisitOutcome.NO_ORDER, "")
+        time.now = TEST_NOW
+
+        assertEquals(1, repository.observeVisits().first().earlierUnsynced.size)
+        db.visitDao().markSynced(id)
+
+        assertTrue(repository.observeVisits().first().isEmpty)
     }
 }

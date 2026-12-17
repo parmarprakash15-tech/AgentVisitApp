@@ -36,15 +36,16 @@ class VisitDaoTest {
     fun tearDown() = db.close()
 
     @Test
-    fun observeVisitsSince_returnsOnlyVisitsFromStart_newestFirst() = runTest {
+    fun observeVisitsSinceOrUnsynced_returnsTodayAndOlderUnsynced_newestFirst() = runTest {
         val midnight = TEST_NOW - 10 * HOUR
-        dao.insert(visitEntity("yesterday", createdAt = midnight - 1))
-        dao.insert(visitEntity("morning", createdAt = midnight + HOUR))
+        dao.insert(visitEntity("old-synced", createdAt = midnight - 2, syncStatus = SyncStatus.SYNCED))
+        dao.insert(visitEntity("old-failed", createdAt = midnight - 1, syncStatus = SyncStatus.FAILED))
+        dao.insert(visitEntity("morning", createdAt = midnight + HOUR, syncStatus = SyncStatus.SYNCED))
         dao.insert(visitEntity("noon", createdAt = midnight + 12 * HOUR))
 
-        val ids = dao.observeVisitsSince(midnight).first().map { it.id }
+        val ids = dao.observeVisitsSinceOrUnsynced(midnight).first().map { it.id }
 
-        assertEquals(listOf("noon", "morning"), ids)
+        assertEquals(listOf("noon", "morning", "old-failed"), ids)
     }
 
     @Test

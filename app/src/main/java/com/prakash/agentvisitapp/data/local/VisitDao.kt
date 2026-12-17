@@ -9,9 +9,15 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface VisitDao {
 
-    /** Visits created at or after [startMillis], newest first. Emits again on every change. */
-    @Query("SELECT * FROM visits WHERE createdAt >= :startMillis ORDER BY createdAt DESC")
-    fun observeVisitsSince(startMillis: Long): Flow<List<VisitEntity>>
+    /**
+     * Visits created at or after [startMillis], plus any older visit that hasn't synced yet,
+     * newest first. Emits again on every change. Keeps unsynced visits visible after midnight.
+     */
+    @Query(
+        "SELECT * FROM visits WHERE createdAt >= :startMillis OR syncStatus != 'SYNCED' " +
+            "ORDER BY createdAt DESC"
+    )
+    fun observeVisitsSinceOrUnsynced(startMillis: Long): Flow<List<VisitEntity>>
 
     @Query("SELECT * FROM visits WHERE id = :id")
     suspend fun getById(id: String): VisitEntity?

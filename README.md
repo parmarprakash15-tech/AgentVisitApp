@@ -13,6 +13,9 @@ when the network drops.
   there after the app (or the phone) restarts.
 - **Sync status on every visit:** Waiting to sync · Syncing… · Synced · Sync failed (will retry),
   plus an "x of y synced" summary.
+- **Nothing hidden after midnight:** visits from earlier days that haven't synced yet stay on the
+  list in an "Earlier · not synced yet" section until they upload. The list also moves on to the
+  new day at midnight if the app is left open.
 - **Automatic retry:** failed uploads are retried in the background with exponential backoff, and
   start as soon as the network comes back — even if the app was closed.
 - **Offline banner** and a **Sync now** action.
@@ -110,6 +113,8 @@ PENDING ──▶ SYNCING ──▶ SYNCED
 | New visit / "Sync now" while a retry is waiting out its backoff | The job is replaced, so it runs at the next connection instead of after the remaining delay. |
 | Unexpected error (e.g. database) | Treated as retryable — the sync job never permanently fails. |
 | Repeated failures | Visits are never dropped and there is no attempt limit; the UI shows the attempt count and last error. |
+| Visit from yesterday still unsynced | Shown under "Earlier · not synced yet" (with its date) until it uploads, then it leaves the list. |
+| App left open past midnight | "Today" re-computes at each local midnight (DST-safe), so the list moves on without a restart. |
 
 ## Design decisions
 
@@ -136,7 +141,7 @@ PENDING ──▶ SYNCING ──▶ SYNCED
 
 ## Testing
 
-36 unit tests, run on the JVM (Robolectric for Room and WorkManager), no device needed:
+39 unit tests, run on the JVM (Robolectric for Room and WorkManager), no device needed:
 
 | Area | What is covered |
 |---|---|
@@ -145,7 +150,8 @@ PENDING ──▶ SYNCING ──▶ SYNCED
 | `WorkManagerSyncSchedulerTest` | job waits for network; repeated requests keep one job |
 | `FakeVisitApiTest` | idempotent storage, Down always fails, Flaky fails some requests |
 | `VisitDaoTest`, `VisitPersistenceTest` | queries, state transitions, data survives closing and reopening the database |
-| `OfflineFirstVisitRepositoryTest` | saves trimmed `PENDING` visits, "today" filter, requests sync |
+| `OfflineFirstVisitRepositoryTest` | saves trimmed `PENDING` visits, requests sync, splits today from earlier unsynced, earlier visits leave once synced |
+| `StartOfDayTicksTest` | "today" rolls over at each midnight; day length correct across a DST change |
 | ViewModel tests | form validation, double-tap guard, length limits, state restore, offline flag, Sync now |
 
 Not covered by automated tests: the exact backoff timing (WorkManager doesn't expose it for
@@ -157,8 +163,6 @@ assertion) and the Compose UI itself (there are `@Preview`s for each screen stat
 - Compose UI tests for both screens.
 - A real API via Retrofit, with permanent (4xx) errors marked as needing attention instead of
   retried forever.
-- Show earlier days' unsynced visits too. They still sync in the background, but after midnight
-  the list only shows today's, so an agent can't see that yesterday's are still waiting.
 - Edit / delete a visit before it syncs.
 
 ## Tech

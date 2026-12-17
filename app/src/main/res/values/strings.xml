@@ -7,6 +7,12 @@
     <string name="visits_empty_title">No visits yet today</string>
     <string name="visits_empty_body">Tap “Log visit” after each shop. Visits are saved on the phone, even without signal.</string>
     <string name="action_log_visit">Log visit</string>
+    <string name="section_today">Today</string>
+    <plurals name="section_earlier_unsynced">
+        <item quantity="one">Earlier · %1$d visit not synced yet</item>
+        <item quantity="other">Earlier · %1$d visits not synced yet</item>
+    </plurals>
+    <string name="section_earlier_unsynced_body">Saved on this phone. They\'ll sync automatically and then leave this list.</string>
 
     <!-- Log visit form -->
     <string name="log_title">Log a visit</string>

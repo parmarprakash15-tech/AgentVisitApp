@@ -38,13 +38,17 @@ class VisitListViewModelTest {
 
         repository.logVisit("A", VisitOutcome.NO_ORDER, "")
         repository.logVisit("B", VisitOutcome.ORDER_PLACED, "")
-        repository.visits.update { list ->
-            list.map { if (it.shopName == "A") it.copy(syncStatus = SyncStatus.SYNCED) else it }
+        repository.overview.update { overview ->
+            overview.copy(
+                today = overview.today.map {
+                    if (it.shopName == "A") it.copy(syncStatus = SyncStatus.SYNCED) else it
+                }
+            )
         }
 
-        val state = vm.uiState.value as VisitListUiState.Loaded
-        assertEquals(listOf("B", "A"), state.visits.map { it.shopName })
-        assertEquals(1, state.syncedCount)
+        val overview = (vm.uiState.value as VisitListUiState.Loaded).overview
+        assertEquals(listOf("B", "A"), overview.today.map { it.shopName })
+        assertEquals(1, overview.syncedTodayCount)
     }
 
     @Test

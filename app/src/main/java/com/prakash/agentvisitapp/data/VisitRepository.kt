@@ -4,11 +4,14 @@ import com.prakash.agentvisitapp.data.local.VisitDao
 import com.prakash.agentvisitapp.data.local.VisitEntity
 import com.prakash.agentvisitapp.data.local.toModel
 import com.prakash.agentvisitapp.model.SyncStatus
-import com.prakash.agentvisitapp.model.Visit
 import com.prakash.agentvisitapp.model.VisitOutcome
+import com.prakash.agentvisitapp.model.VisitsOverview
 import com.prakash.agentvisitapp.sync.SyncScheduler
 import com.prakash.agentvisitapp.util.TimeProvider
+import com.prakash.agentvisitapp.util.startOfDayTicks
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
@@ -19,7 +22,11 @@ import javax.inject.Singleton
  * writes always succeed offline, and syncing happens separately in the background.
  */
 interface VisitRepository {
-    fun observeTodayVisits(): Flow<List<Visit>>
+    /**
+     * Today's visits plus any from earlier days that still haven't synced, so nothing waiting
+     * to upload is hidden after midnight. Re-emits at midnight while collected.
+     */
+    fun observeVisits(): Flow<VisitsOverview>
 
     /**
      * Saves a visit locally as [SyncStatus.PENDING], schedules a background sync and returns its
@@ -40,9 +47,15 @@ class OfflineFirstVisitRepository @Inject constructor(
     private val syncScheduler: SyncScheduler,
 ) : VisitRepository {
 
-    override fun observeTodayVisits(): Flow<List<Visit>> =
-        visitDao.observeVisitsSince(timeProvider.startOfToday())
-            .map { rows -> rows.map(VisitEntity::toModel) }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun observeVisits(): Flow<VisitsOverview> =
+        timeProvider.startOfDayTicks().flatMapLatest { startOfToday ->
+            visitDao.observeVisitsSinceOrUnsynced(startOfToday).map { rows ->
+                val (today, earlier) = rows.map(VisitEntity::toModel)
+                    .partition { it.createdAt >= startOfToday }
+                VisitsOverview(today = today, earlierUnsynced = earlier)
+            }
+        }
 
     override suspend fun logVisit(
         shopName: String,

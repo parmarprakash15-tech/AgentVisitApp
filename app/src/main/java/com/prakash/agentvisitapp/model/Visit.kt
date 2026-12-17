@@ -13,6 +13,15 @@ data class Visit(
     val lastError: String?,
 )
 
+/** What the list screen shows: today's visits, and older ones still waiting to sync. */
+data class VisitsOverview(
+    val today: List<Visit>,
+    val earlierUnsynced: List<Visit>,
+) {
+    val syncedTodayCount: Int get() = today.count { it.syncStatus == SyncStatus.SYNCED }
+    val isEmpty: Boolean get() = today.isEmpty() && earlierUnsynced.isEmpty()
+}
+
 enum class VisitOutcome {
     ORDER_PLACED,
     NO_ORDER,

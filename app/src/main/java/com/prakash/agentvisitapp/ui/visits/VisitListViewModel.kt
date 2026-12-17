@@ -5,8 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.prakash.agentvisitapp.data.VisitRepository
 import com.prakash.agentvisitapp.data.remote.ServerMode
 import com.prakash.agentvisitapp.data.remote.ServerSimulator
-import com.prakash.agentvisitapp.model.SyncStatus
-import com.prakash.agentvisitapp.model.Visit
+import com.prakash.agentvisitapp.model.VisitsOverview
 import com.prakash.agentvisitapp.sync.SyncScheduler
 import com.prakash.agentvisitapp.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,9 +18,7 @@ import javax.inject.Inject
 sealed interface VisitListUiState {
     data object Loading : VisitListUiState
 
-    data class Loaded(val visits: List<Visit>) : VisitListUiState {
-        val syncedCount: Int = visits.count { it.syncStatus == SyncStatus.SYNCED }
-    }
+    data class Loaded(val overview: VisitsOverview) : VisitListUiState
 }
 
 @HiltViewModel
@@ -32,8 +29,8 @@ class VisitListViewModel @Inject constructor(
     private val serverSimulator: ServerSimulator,
 ) : ViewModel() {
 
-    val uiState: StateFlow<VisitListUiState> = repository.observeTodayVisits()
-        .map<List<Visit>, VisitListUiState> { VisitListUiState.Loaded(it) }
+    val uiState: StateFlow<VisitListUiState> = repository.observeVisits()
+        .map<VisitsOverview, VisitListUiState> { VisitListUiState.Loaded(it) }
         .stateIn(
             scope = viewModelScope,
             // Keep the query alive briefly across configuration changes.

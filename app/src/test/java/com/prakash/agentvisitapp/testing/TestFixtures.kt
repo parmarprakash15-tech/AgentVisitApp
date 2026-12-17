@@ -7,10 +7,30 @@ import com.prakash.agentvisitapp.util.TimeProvider
 import com.prakash.agentvisitapp.util.startOfDay
 import java.util.TimeZone
 
-/** A clock the test controls. Uses UTC so "today" doesn't depend on the machine's zone. */
-class FakeTimeProvider(var now: Long) : TimeProvider {
+/**
+ * A clock the test controls. Uses UTC so "today" doesn't depend on the machine's zone.
+ * Pass [clock] to tie it to a coroutine test scheduler's virtual time.
+ */
+class FakeTimeProvider(private val clock: () -> Long) : TimeProvider {
+    constructor(now: Long) : this({ 0L }) {
+        fixedNow = now
+    }
+
+    /** Set to pin the time; when null, [clock] is used. */
+    var now: Long
+        get() = fixedNow ?: clock()
+        set(value) {
+            fixedNow = value
+        }
+    private var fixedNow: Long? = null
+
     override fun nowMillis(): Long = now
-    override fun startOfToday(): Long = startOfDay(now, TimeZone.getTimeZone("UTC"))
+    override fun startOfToday(): Long = startOfDay(now, UTC)
+    override fun startOfTomorrow(): Long = startOfDay(now, UTC, plusDays = 1)
+
+    private companion object {
+        val UTC: TimeZone = TimeZone.getTimeZone("UTC")
+    }
 }
 
 const val HOUR = 60 * 60 * 1000L
