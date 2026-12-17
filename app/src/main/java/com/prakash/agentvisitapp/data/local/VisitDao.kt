@@ -26,6 +26,10 @@ interface VisitDao {
     @Query("UPDATE visits SET syncStatus = 'SYNCING' WHERE id = :id")
     suspend fun markSyncing(id: String)
 
+    /** Puts a visit back in the queue without counting a failed attempt (e.g. sync was cancelled). */
+    @Query("UPDATE visits SET syncStatus = 'PENDING' WHERE id = :id AND syncStatus = 'SYNCING'")
+    suspend fun markPending(id: String)
+
     @Query("UPDATE visits SET syncStatus = 'SYNCED', lastError = NULL WHERE id = :id")
     suspend fun markSynced(id: String)
 

@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.prakash.agentvisitapp.data.local.AppDatabase
 import com.prakash.agentvisitapp.model.SyncStatus
 import com.prakash.agentvisitapp.model.VisitOutcome
+import com.prakash.agentvisitapp.testing.FakeSyncScheduler
 import com.prakash.agentvisitapp.testing.FakeTimeProvider
 import com.prakash.agentvisitapp.testing.HOUR
 import com.prakash.agentvisitapp.testing.TEST_NOW
@@ -23,6 +24,7 @@ class OfflineFirstVisitRepositoryTest {
 
     private lateinit var db: AppDatabase
     private lateinit var time: FakeTimeProvider
+    private lateinit var syncScheduler: FakeSyncScheduler
     private lateinit var repository: OfflineFirstVisitRepository
 
     @Before
@@ -32,7 +34,8 @@ class OfflineFirstVisitRepositoryTest {
             AppDatabase::class.java,
         ).allowMainThreadQueries().build()
         time = FakeTimeProvider(TEST_NOW)
-        repository = OfflineFirstVisitRepository(db.visitDao(), time)
+        syncScheduler = FakeSyncScheduler()
+        repository = OfflineFirstVisitRepository(db.visitDao(), time, syncScheduler)
     }
 
     @After
@@ -49,6 +52,12 @@ class OfflineFirstVisitRepositoryTest {
         assertEquals(VisitOutcome.FOLLOW_UP, visit.outcome)
         assertEquals(SyncStatus.PENDING, visit.syncStatus)
         assertEquals(TEST_NOW, visit.createdAt)
+    }
+
+    @Test
+    fun logVisit_requestsBackgroundSync() = runTest {
+        repository.logVisit("A", VisitOutcome.NO_ORDER, "")
+        assertEquals(1, syncScheduler.requestCount)
     }
 
     @Test

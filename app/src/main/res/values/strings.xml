@@ -30,4 +30,16 @@
     <string name="sync_syncing">Syncing…</string>
     <string name="sync_synced">Synced</string>
     <string name="sync_failed">Sync failed · will retry</string>
+    <plurals name="sync_failed_detail">
+        <item quantity="one">%1$d failed attempt · %2$s</item>
+        <item quantity="other">%1$d failed attempts · %2$s</item>
+    </plurals>
+    <string name="action_sync_now">Sync now</string>
+    <string name="offline_banner">You\'re offline. Visits are saved on this phone and will sync when signal returns.</string>
+
+    <!-- Fake server demo controls -->
+    <string name="server_menu">Demo server</string>
+    <string name="server_reliable">Reliable</string>
+    <string name="server_flaky">Flaky (40% of requests fail)</string>
+    <string name="server_down">Down (all requests fail)</string>
 </resources>

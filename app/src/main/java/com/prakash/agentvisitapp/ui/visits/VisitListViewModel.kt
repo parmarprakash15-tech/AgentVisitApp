@@ -3,8 +3,12 @@ package com.prakash.agentvisitapp.ui.visits
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.prakash.agentvisitapp.data.VisitRepository
+import com.prakash.agentvisitapp.data.remote.ServerMode
+import com.prakash.agentvisitapp.data.remote.ServerSimulator
 import com.prakash.agentvisitapp.model.SyncStatus
 import com.prakash.agentvisitapp.model.Visit
+import com.prakash.agentvisitapp.sync.SyncScheduler
+import com.prakash.agentvisitapp.util.NetworkMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +27,9 @@ sealed interface VisitListUiState {
 @HiltViewModel
 class VisitListViewModel @Inject constructor(
     repository: VisitRepository,
+    networkMonitor: NetworkMonitor,
+    private val syncScheduler: SyncScheduler,
+    private val serverSimulator: ServerSimulator,
 ) : ViewModel() {
 
     val uiState: StateFlow<VisitListUiState> = repository.observeTodayVisits()
@@ -33,4 +40,17 @@ class VisitListViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = VisitListUiState.Loading,
         )
+
+    val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialValue = true)
+
+    val serverMode: StateFlow<ServerMode> = serverSimulator.mode
+
+    fun syncNow() = syncScheduler.requestSync()
+
+    fun setServerMode(mode: ServerMode) {
+        serverSimulator.setMode(mode)
+        // Start a fresh run so the change shows straight away instead of after the backoff.
+        syncScheduler.requestSync()
+    }
 }

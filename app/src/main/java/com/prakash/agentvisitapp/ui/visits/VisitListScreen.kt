@@ -1,6 +1,8 @@
 package com.prakash.agentvisitapp.ui.visits
 
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,21 +17,32 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.prakash.agentvisitapp.R
+import com.prakash.agentvisitapp.data.remote.ServerMode
 import com.prakash.agentvisitapp.model.SyncStatus
 import com.prakash.agentvisitapp.model.Visit
 import com.prakash.agentvisitapp.model.VisitOutcome
@@ -51,18 +65,37 @@ fun VisitListRoute(
     viewModel: VisitListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    VisitListScreen(state = state, onLogVisit = onLogVisit)
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val serverMode by viewModel.serverMode.collectAsStateWithLifecycle()
+    VisitListScreen(
+        state = state,
+        isOnline = isOnline,
+        serverMode = serverMode,
+        onLogVisit = onLogVisit,
+        onSyncNow = viewModel::syncNow,
+        onServerModeChange = viewModel::setServerMode,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VisitListScreen(
     state: VisitListUiState,
+    isOnline: Boolean,
+    serverMode: ServerMode,
     onLogVisit: () -> Unit,
+    onSyncNow: () -> Unit,
+    onServerModeChange: (ServerMode) -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
+                actions = {
+                    IconButton(onClick = onSyncNow) {
+                        Icon(Icons.Filled.Refresh, stringResource(R.string.action_sync_now))
+                    }
+                    ServerModeMenu(serverMode, onServerModeChange)
+                },
                 title = {
                     Column {
                         Text(stringResource(R.string.visits_title))
@@ -89,33 +122,92 @@ fun VisitListScreen(
             )
         },
     ) { padding ->
-        when (state) {
-            VisitListUiState.Loading -> Box(
-                Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            AnimatedVisibility(visible = !isOnline) { OfflineBanner() }
 
-            is VisitListUiState.Loaded ->
-                if (state.visits.isEmpty()) {
-                    EmptyState(Modifier.padding(padding))
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = padding.calculateTopPadding() + 8.dp,
-                            // Leave room so the FAB never covers the last card.
-                            bottom = padding.calculateBottomPadding() + 88.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(state.visits, key = Visit::id) { visit -> VisitCard(visit) }
+            when (state) {
+                VisitListUiState.Loading -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) { CircularProgressIndicator() }
+
+                is VisitListUiState.Loaded ->
+                    if (state.visits.isEmpty()) {
+                        EmptyState()
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            // Bottom padding leaves room so the FAB never covers the last card.
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(state.visits, key = Visit::id) { visit -> VisitCard(visit) }
+                        }
                     }
-                }
+            }
         }
     }
 }
+
+@Composable
+private fun OfflineBanner() {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                Icons.Filled.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                stringResource(R.string.offline_banner),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+}
+
+/** Demo control for the fake server, so reviewers can watch failures and retries happen. */
+@Composable
+private fun ServerModeMenu(current: ServerMode, onSelect: (ServerMode) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.server_menu))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            Text(
+                stringResource(R.string.server_menu),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            ServerMode.entries.forEach { mode ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(mode.labelRes)) },
+                    leadingIcon = {
+                        RadioButton(selected = mode == current, onClick = null)
+                    },
+                    onClick = {
+                        onSelect(mode)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@get:StringRes
+private val ServerMode.labelRes: Int
+    get() = when (this) {
+        ServerMode.RELIABLE -> R.string.server_reliable
+        ServerMode.FLAKY -> R.string.server_flaky
+        ServerMode.DOWN -> R.string.server_down
+    }
 
 @Composable
 private fun VisitCard(visit: Visit) {
@@ -153,6 +245,18 @@ private fun VisitCard(visit: Visit) {
             }
             Spacer(Modifier.height(2.dp))
             SyncStatusChip(visit.syncStatus)
+            if (visit.syncStatus == SyncStatus.FAILED && visit.lastError != null) {
+                Text(
+                    pluralStringResource(
+                        R.plurals.sync_failed_detail,
+                        visit.attemptCount,
+                        visit.attemptCount,
+                        visit.lastError,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -199,11 +303,14 @@ private fun VisitListPreview() {
             state = VisitListUiState.Loaded(
                 listOf(
                     previewVisit("A", SyncStatus.PENDING, VisitOutcome.FOLLOW_UP, "Owner away, call back at 4"),
-                    previewVisit("B", SyncStatus.FAILED, VisitOutcome.NO_ORDER),
+                    previewVisit("B", SyncStatus.FAILED, VisitOutcome.NO_ORDER)
+                        .copy(attemptCount = 2, lastError = "Server unavailable (simulated)"),
                     previewVisit("C", SyncStatus.SYNCED, VisitOutcome.ORDER_PLACED, "12 cartons"),
                 )
             ),
-            onLogVisit = {},
+            isOnline = false,
+            serverMode = ServerMode.FLAKY,
+            onLogVisit = {}, onSyncNow = {}, onServerModeChange = {},
         )
     }
 }
@@ -212,6 +319,11 @@ private fun VisitListPreview() {
 @Composable
 private fun VisitListEmptyPreview() {
     AgentVisitAppTheme(dynamicColor = false) {
-        VisitListScreen(state = VisitListUiState.Loaded(emptyList()), onLogVisit = {})
+        VisitListScreen(
+            state = VisitListUiState.Loaded(emptyList()),
+            isOnline = true,
+            serverMode = ServerMode.FLAKY,
+            onLogVisit = {}, onSyncNow = {}, onServerModeChange = {},
+        )
     }
 }

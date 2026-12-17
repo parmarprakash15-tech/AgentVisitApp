@@ -6,6 +6,7 @@ import com.prakash.agentvisitapp.data.local.toModel
 import com.prakash.agentvisitapp.model.SyncStatus
 import com.prakash.agentvisitapp.model.Visit
 import com.prakash.agentvisitapp.model.VisitOutcome
+import com.prakash.agentvisitapp.sync.SyncScheduler
 import com.prakash.agentvisitapp.util.TimeProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -20,7 +21,10 @@ import javax.inject.Singleton
 interface VisitRepository {
     fun observeTodayVisits(): Flow<List<Visit>>
 
-    /** Saves a visit locally as [SyncStatus.PENDING] and returns its id. Never touches the network. */
+    /**
+     * Saves a visit locally as [SyncStatus.PENDING], schedules a background sync and returns its
+     * id. Never touches the network itself, so it works offline.
+     */
     suspend fun logVisit(
         shopName: String,
         outcome: VisitOutcome,
@@ -33,6 +37,7 @@ interface VisitRepository {
 class OfflineFirstVisitRepository @Inject constructor(
     private val visitDao: VisitDao,
     private val timeProvider: TimeProvider,
+    private val syncScheduler: SyncScheduler,
 ) : VisitRepository {
 
     override fun observeTodayVisits(): Flow<List<Visit>> =
@@ -57,6 +62,8 @@ class OfflineFirstVisitRepository @Inject constructor(
                 syncStatus = SyncStatus.PENDING,
             )
         )
+        // The visit is safe on disk; upload it whenever the network allows.
+        syncScheduler.requestSync()
         return id
     }
 }
