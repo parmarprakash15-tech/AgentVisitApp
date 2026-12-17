@@ -141,7 +141,9 @@ PENDING ──▶ SYNCING ──▶ SYNCED
 
 ## Testing
 
-39 unit tests, run on the JVM (Robolectric for Room and WorkManager), no device needed:
+56 tests, all run on the JVM with `./gradlew :app:testDebugUnitTest` — no device or emulator
+needed. Robolectric provides Room, WorkManager and Compose; the UI tests use native graphics mode
+so text is measured as on a real device.
 
 | Area | What is covered |
 |---|---|
@@ -153,14 +155,20 @@ PENDING ──▶ SYNCING ──▶ SYNCED
 | `OfflineFirstVisitRepositoryTest` | saves trimmed `PENDING` visits, requests sync, splits today from earlier unsynced, earlier visits leave once synced |
 | `StartOfDayTicksTest` | "today" rolls over at each midnight; day length correct across a DST change |
 | ViewModel tests | form validation, double-tap guard, length limits, state restore, offline flag, Sync now |
+| `VisitListScreenTest` (Compose UI) | empty and loading states, visit details and sync chips, "x of y synced", failed-attempt detail, Today / Earlier sections, offline banner, Log visit and Sync now buttons (including screen-reader labels), demo server menu |
+| `LogVisitScreenTest` (Compose UI, real ViewModel) | no errors before first save, both errors on empty save, errors clear when fixed, one outcome at a time, note counter, valid form saves and closes, back closes without saving |
+
+The UI tests caught one real bug: Material 3's extended FAB clears its label's semantics, so
+TalkBack announced "Log visit" as just "Button". The FAB now carries its own content description.
 
 Not covered by automated tests: the exact backoff timing (WorkManager doesn't expose it for
-assertion) and the Compose UI itself (there are `@Preview`s for each screen state).
+assertion), and on-device behaviour such as real connectivity changes.
 
 ## What I'd do next
 
 - Photo of the shop front with each visit.
-- Compose UI tests for both screens.
+- An end-to-end instrumented test on a device: log a visit offline, restore the network, watch it
+  sync.
 - A real API via Retrofit, with permanent (4xx) errors marked as needing attention instead of
   retried forever.
 - Edit / delete a visit before it syncs.

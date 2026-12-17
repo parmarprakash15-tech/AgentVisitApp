@@ -86,6 +86,12 @@ dependencies {
     testImplementation(libs.androidx.junit)
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.work.testing)
+    // Compose UI tests run on the JVM through Robolectric, so no device is needed.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Newer Espresso than the one Compose pulls in; older ones call InputManager.getInstance(),
+    // which no longer exists on the SDK Robolectric runs.
+    testImplementation(libs.androidx.espresso.core)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

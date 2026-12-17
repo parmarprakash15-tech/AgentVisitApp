@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -118,10 +119,14 @@ fun VisitListScreen(
             )
         },
         floatingActionButton = {
+            val logVisitLabel = stringResource(R.string.action_log_visit)
             ExtendedFloatingActionButton(
                 onClick = onLogVisit,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.action_log_visit)) },
+                text = { Text(logVisitLabel) },
+                // Material 3 clears the label's semantics inside the FAB, so screen readers would
+                // only hear "Button". Label the button itself.
+                modifier = Modifier.semantics { contentDescription = logVisitLabel },
             )
         },
     ) { padding ->

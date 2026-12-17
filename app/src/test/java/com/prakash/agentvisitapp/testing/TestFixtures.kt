@@ -2,6 +2,7 @@ package com.prakash.agentvisitapp.testing
 
 import com.prakash.agentvisitapp.data.local.VisitEntity
 import com.prakash.agentvisitapp.model.SyncStatus
+import com.prakash.agentvisitapp.model.Visit
 import com.prakash.agentvisitapp.model.VisitOutcome
 import com.prakash.agentvisitapp.util.TimeProvider
 import com.prakash.agentvisitapp.util.startOfDay
@@ -37,6 +38,26 @@ const val HOUR = 60 * 60 * 1000L
 
 /** 2026-12-17T10:00:00Z */
 const val TEST_NOW = 1_797_501_600_000L
+
+fun visit(
+    shopName: String,
+    syncStatus: SyncStatus = SyncStatus.PENDING,
+    outcome: VisitOutcome = VisitOutcome.ORDER_PLACED,
+    note: String = "",
+    createdAt: Long = TEST_NOW,
+    attemptCount: Int = 0,
+    lastError: String? = null,
+) = Visit(
+    id = "id-$shopName",
+    shopName = shopName,
+    outcome = outcome,
+    note = note,
+    photoPath = null,
+    createdAt = createdAt,
+    syncStatus = syncStatus,
+    attemptCount = attemptCount,
+    lastError = lastError,
+)
 
 fun visitEntity(
     id: String,
