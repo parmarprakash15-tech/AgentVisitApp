@@ -4,7 +4,7 @@ A small Android app for field agents who visit shops all day and log each visit 
 often with no signal. An agent can log a visit, see today's visits, and trust that nothing is lost
 when the network drops.
 
-> **Screen recording:** _coming soon_
+> **Screen recording:** [docs/demo.mp4](docs/demo.mp4) (about 75 s, on a real Android 16 phone). It shows form validation, a visit syncing, the server going down and retrying with backoff, and a visit logged offline that survives an app restart and syncs once signal returns.
 
 ## Features
 
