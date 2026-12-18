@@ -3,6 +3,9 @@ package com.prakash.agentvisitapp.ui.visits
 import android.content.Context
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -182,5 +185,29 @@ class VisitListScreenTest {
         assertEquals(ServerMode.DOWN, selectedMode)
         // The menu closes after a choice.
         compose.onAllNodesWithText(str(R.string.server_down)).assertCountEquals(0)
+    }
+
+    @Test
+    fun newVisitAddedAtTop_scrollsIntoView() {
+        val older = (1..8).map { visit("Shop $it", SyncStatus.SYNCED, createdAt = TEST_NOW - it * HOUR) }
+        var overview by mutableStateOf(VisitsOverview(older, emptyList()))
+        compose.setContent {
+            AgentVisitAppTheme(dynamicColor = false) {
+                VisitListScreen(
+                    state = VisitListUiState.Loaded(overview),
+                    isOnline = true,
+                    serverMode = ServerMode.FLAKY,
+                    onLogVisit = {},
+                    onSyncNow = {},
+                    onServerModeChange = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Shop 1").assertIsDisplayed()
+
+        // What the list sees when the agent comes back from the form after saving.
+        overview = VisitsOverview(listOf(visit("Joshi Mart", createdAt = TEST_NOW)) + older, emptyList())
+
+        compose.onNodeWithText("Joshi Mart").assertIsDisplayed()
     }
 }

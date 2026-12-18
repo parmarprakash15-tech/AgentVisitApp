@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
@@ -34,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -153,8 +155,17 @@ fun VisitListScreen(
 @Composable
 private fun VisitList(overview: VisitsOverview) {
     val earlier = overview.earlierUnsynced
+    val listState = rememberLazyListState()
+    // LazyColumn keeps its place by item key, so a visit added at the top would land
+    // just above the screen and look like it was never saved. Jump back to the top
+    // whenever a newer visit shows up.
+    val newestId = overview.today.firstOrNull()?.id
+    LaunchedEffect(newestId) {
+        if (newestId != null) listState.animateScrollToItem(0)
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        state = listState,
         // Bottom padding leaves room so the FAB never covers the last card.
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

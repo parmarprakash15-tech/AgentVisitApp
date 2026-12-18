@@ -141,7 +141,7 @@ PENDING ──▶ SYNCING ──▶ SYNCED
 
 ## Testing
 
-56 tests, all run on the JVM with `./gradlew :app:testDebugUnitTest` — no device or emulator
+57 tests, all run on the JVM with `./gradlew :app:testDebugUnitTest` — no device or emulator
 needed. Robolectric provides Room, WorkManager and Compose; the UI tests use native graphics mode
 so text is measured as on a real device.
 
@@ -155,7 +155,7 @@ so text is measured as on a real device.
 | `OfflineFirstVisitRepositoryTest` | saves trimmed `PENDING` visits, requests sync, splits today from earlier unsynced, earlier visits leave once synced |
 | `StartOfDayTicksTest` | "today" rolls over at each midnight; day length correct across a DST change |
 | ViewModel tests | form validation, double-tap guard, length limits, state restore, offline flag, Sync now |
-| `VisitListScreenTest` (Compose UI) | empty and loading states, visit details and sync chips, "x of y synced", failed-attempt detail, Today / Earlier sections, offline banner, Log visit and Sync now buttons (including screen-reader labels), demo server menu |
+| `VisitListScreenTest` (Compose UI) | empty and loading states, visit details and sync chips, "x of y synced", failed-attempt detail, Today / Earlier sections, offline banner, Log visit and Sync now buttons (including screen-reader labels), demo server menu, a newly saved visit scrolling into view |
 | `LogVisitScreenTest` (Compose UI, real ViewModel) | no errors before first save, both errors on empty save, errors clear when fixed, one outcome at a time, note counter, valid form saves and closes, back closes without saving |
 
 The UI tests caught one real bug: Material 3's extended FAB clears its label's semantics, so
